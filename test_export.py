@@ -63,6 +63,76 @@ def test_header_keys_use_same_quoting_rule():
     assert export.export_csv([{"a,b": "1"}]) == '"a,b"\n1'
 
 
+def test_normalize_name_no_surrounding_whitespace():
+    assert export.normalize_name("name") == "name"
+
+
+def test_normalize_name_single_character_surrounding():
+    assert export.normalize_name(" a") == "a"
+    assert export.normalize_name("a ") == "a"
+    assert export.normalize_name("\ta") == "a"
+    assert export.normalize_name("a\n") == "a"
+
+
+def test_normalize_name_multiple_surrounding_whitespace():
+    assert export.normalize_name("  a b  ") == "a b"
+    assert export.normalize_name("\r\n\n x\r\n\n") == "x"
+
+
+def test_normalize_name_tab_newline_mix():
+    assert export.normalize_name("\t x\n") == "x"
+
+
+def test_normalize_name_empty_string():
+    assert export.normalize_name("") == ""
+
+
+def test_normalize_name_whitespace_only():
+    assert export.normalize_name("   \t  ") == ""
+
+
+def test_normalize_name_is_public_module_level_function():
+    import inspect
+
+    fn = export.normalize_name
+    assert not fn.__name__.startswith("_")
+    assert inspect.isfunction(fn)
+    assert fn.__module__ == "export"
+
+
+def test_existing_helpers_are_byte_for_byte_unchanged():
+    import inspect
+
+    expected = {
+        "_needs_quoting": (
+            "def _needs_quoting(text):\n"
+            "    for ch in text:\n"
+            '        if ch in ",\\\"\\r\\n":\n'
+            "            return True\n"
+            "    return False\n"
+        ),
+        "_format_field": (
+            "def _format_field(value):\n"
+            "    text = value if isinstance(value, str) else str(value)\n"
+            "    if _needs_quoting(text):\n"
+            "        return '\"' + text.replace('\"', '\"\"') + '\"'\n"
+            "    return text\n"
+        ),
+        "export_csv": (
+            "def export_csv(rows):\n"
+            "    if not rows:\n"
+            '        return ""\n'
+            "    keys = list(rows[0].keys())\n"
+            '    lines = [",".join(_format_field(k) for k in keys)]\n'
+            "    for row in rows:\n"
+            '        lines.append(",".join(_format_field(row[k]) for k in keys))\n'
+            '    return "\\n".join(lines)\n'
+        ),
+    }
+    for name, source in expected.items():
+        assert inspect.getsource(getattr(export, name)) == source
+
+
 for _test in (
     test_header_key_order_and_bare_values,
     test_header_row_equals_first_row_keys_insertion_order,
@@ -76,5 +146,13 @@ for _test in (
     test_non_string_scalars_render_via_str,
     test_no_trailing_newline,
     test_header_keys_use_same_quoting_rule,
+    test_normalize_name_no_surrounding_whitespace,
+    test_normalize_name_single_character_surrounding,
+    test_normalize_name_multiple_surrounding_whitespace,
+    test_normalize_name_tab_newline_mix,
+    test_normalize_name_empty_string,
+    test_normalize_name_whitespace_only,
+    test_normalize_name_is_public_module_level_function,
+    test_existing_helpers_are_byte_for_byte_unchanged,
 ):
     _test()
