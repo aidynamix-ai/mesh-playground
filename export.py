@@ -12,6 +12,10 @@ def _format_field(value):
     return text
 
 
+def normalize_name(name):
+    return name.strip()
+
+
 def export_csv(rows):
     if not rows:
         return ""
